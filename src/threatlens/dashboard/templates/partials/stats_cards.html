@@ -1,0 +1,26 @@
+{% set critical = stats.severity_breakdown.get('critical', 0) %}
+
+<div class="stat-card">
+  <span class="stat-value" data-count="{{ stats.total_reports }}">{{ stats.total_reports }}</span>
+  <span class="stat-label">Total Reports</span>
+</div>
+
+<div class="stat-card">
+  <span class="stat-value" data-count="{{ stats.total_iocs }}">{{ stats.total_iocs }}</span>
+  <span class="stat-label">Total IOCs</span>
+</div>
+
+<div class="stat-card {% if critical > 0 %}card-critical{% endif %}">
+  <span class="stat-value {% if critical > 0 %}is-critical{% endif %}" data-count="{{ critical }}">{{ critical }}</span>
+  <span class="stat-label">Critical Threats</span>
+</div>
+
+<div class="stat-card">
+  <span class="stat-value" data-count="{{ actor_count }}">{{ actor_count }}</span>
+  <span class="stat-label">Active Actors</span>
+</div>
+
+<div class="stat-card">
+  <span class="stat-value" data-count="{{ feed_count }}">{{ feed_count }}</span>
+  <span class="stat-label">Feeds Available</span>
+</div>

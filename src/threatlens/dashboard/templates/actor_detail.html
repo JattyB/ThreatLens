@@ -1,0 +1,146 @@
+{% extends "base.html" %}
+{% block title %}{{ actor.name }} — ThreatLens{% endblock %}
+{% block nav_actors %}active{% endblock %}
+
+{% block content %}
+
+{# Banner header #}
+<div class="actor-banner">
+  <a href="/actors" class="back-link" style="margin-bottom:0.65rem;">← All Actors</a>
+  <h1 class="actor-banner-name">{{ actor.name }}</h1>
+  {% if actor.aliases %}
+  <div class="actor-banner-aliases">
+    {% for alias in actor.aliases %}
+    <span class="badge badge-id">{{ alias }}</span>
+    {% endfor %}
+  </div>
+  {% endif %}
+  <div style="display:flex; gap:0.5rem; flex-wrap:wrap; align-items:center;">
+    {% if actor.country %}
+    <span class="badge badge-country">{{ actor.country }}</span>
+    {% endif %}
+    {% if actor.motivation %}
+    <span style="font-size:0.8rem; color:var(--text-secondary);">{{ actor.motivation }}</span>
+    {% endif %}
+  </div>
+</div>
+
+{# Stats row #}
+<div class="actor-stats-row">
+  <div class="actor-stat">
+    <div class="actor-stat-value">{{ actor.seen_in | length }}</div>
+    <div class="actor-stat-label">Reports</div>
+  </div>
+  <div class="actor-stat">
+    <div class="actor-stat-value">{{ actor.iocs | length if actor.iocs else 0 }}</div>
+    <div class="actor-stat-label">IOCs</div>
+  </div>
+  <div class="actor-stat">
+    <div class="actor-stat-value">{{ actor.techniques | length if actor.techniques else 0 }}</div>
+    <div class="actor-stat-label">Techniques</div>
+  </div>
+  <div class="actor-stat">
+    <div class="actor-stat-value" style="font-size:0.85rem;">
+      {% if actor.seen_in %}
+      {{ actor.seen_in[-1].timestamp[:10] if actor.seen_in[-1].timestamp else '—' }}
+      {% else %}—{% endif %}
+    </div>
+    <div class="actor-stat-label">Last Seen</div>
+  </div>
+</div>
+
+{# Three-column content #}
+<div style="display:grid; grid-template-columns:1fr 1fr 1fr; gap:1.25rem;">
+
+  {# Timeline #}
+  <section class="panel" style="grid-column: span 1;">
+    <h2 class="panel-title">
+      <svg viewBox="0 0 24 24"><path d="M12 8v4l3 3m6-3a9 9 0 11-18 0 9 9 0 0118 0z"/></svg>
+      Timeline ({{ actor.seen_in | length }})
+    </h2>
+    <div style="display:flex; flex-direction:column; gap:0.5rem;">
+      {% for ref in actor.seen_in %}
+      <div style="display:flex; flex-direction:column; gap:0.2rem; padding:0.45rem 0; border-bottom:1px solid var(--border);">
+        <div style="display:flex; align-items:center; gap:0.4rem; flex-wrap:wrap;">
+          <span class="badge badge-{{ ref.severity }}">{{ ref.severity }}</span>
+          <a href="/reports/{{ ref.id }}" style="font-family:var(--font-display); font-size:0.65rem; color:var(--accent);">#{{ ref.id }}</a>
+        </div>
+        <span style="font-size:0.8rem; color:var(--text-primary);">{{ ref.title[:50] }}{% if ref.title | length > 50 %}…{% endif %}</span>
+        <div style="display:flex; align-items:center; gap:0.4rem;">
+          <span style="font-family:var(--font-display); font-size:0.6rem; color:var(--text-dim);">{{ ref.timestamp[:10] if ref.timestamp else '' }}</span>
+          <span style="font-size:0.65rem; color:var(--text-dim);">{{ ref.source }}</span>
+        </div>
+      </div>
+      {% endfor %}
+    </div>
+  </section>
+
+  {# Technique breakdown #}
+  {% if actor.techniques %}
+  <section class="panel" style="grid-column: span 1;">
+    <h2 class="panel-title">
+      <svg viewBox="0 0 24 24"><rect x="3" y="3" width="7" height="7"/><rect x="14" y="3" width="7" height="7"/><rect x="14" y="14" width="7" height="7"/><rect x="3" y="14" width="7" height="7"/></svg>
+      ATT&amp;CK Techniques
+    </h2>
+    {% if heatmap_b64 %}
+    <img src="data:image/png;base64,{{ heatmap_b64 }}"
+         style="width:100%; border-radius:6px; margin-bottom:1rem; display:block;"
+         alt="ATT&CK Heatmap for {{ actor.name }}">
+    {% endif %}
+    <table class="ioc-table">
+      <thead>
+        <tr><th>ID</th><th>Tactic</th><th style="text-align:right">Freq</th></tr>
+      </thead>
+      <tbody>
+        {% for t in actor.techniques %}
+        <tr>
+          <td>
+            <a href="https://attack.mitre.org/techniques/{{ t.technique_id.replace('.', '/') }}"
+               target="_blank" rel="noopener"
+               style="font-family:var(--font-code); font-size:0.7rem; color:var(--accent);">{{ t.technique_id }}</a>
+          </td>
+          <td class="dim" style="font-size:0.72rem;">{{ t.tactic }}</td>
+          <td style="text-align:right; font-family:var(--font-display); font-size:0.72rem; color:var(--accent);">{{ t.freq }}</td>
+        </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </section>
+  {% endif %}
+
+  {# IOC Table #}
+  {% if actor.iocs %}
+  <section class="panel" style="grid-column: span 1;">
+    <h2 class="panel-title">
+      <svg viewBox="0 0 24 24"><path d="M9 12l2 2 4-4m5.618-4.016A11.955 11.955 0 0112 2.944a11.955 11.955 0 01-8.618 3.04A12.02 12.02 0 003 9c0 5.591 3.824 10.29 9 11.622 5.176-1.332 9-6.03 9-11.622 0-1.042-.133-2.052-.382-3.016z"/></svg>
+      Associated IOCs
+    </h2>
+    <div style="overflow-x:auto; max-height:400px; overflow-y:auto;">
+      <table class="ioc-table">
+        <thead>
+          <tr><th>Type</th><th>Value</th><th style="text-align:right">Freq</th></tr>
+        </thead>
+        <tbody>
+          {% for ioc in actor.iocs %}
+          <tr>
+            <td><span class="ioc-type-badge ioc-{{ ioc.ioc_type }}">{{ ioc.ioc_type }}</span></td>
+            <td class="ioc-value" style="font-size:0.72rem;">{{ ioc.value[:55] }}{% if ioc.value | length > 55 %}…{% endif %}</td>
+            <td style="text-align:right; font-family:var(--font-display); font-size:0.68rem; color:var(--accent);">{{ ioc.freq }}</td>
+          </tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    </div>
+  </section>
+  {% endif %}
+
+</div>
+
+{# Responsive: collapse 3-col to 1-col on mobile #}
+<style>
+@media (max-width: 900px) {
+  .actor-detail-grid { grid-template-columns: 1fr !important; }
+}
+</style>
+
+{% endblock %}

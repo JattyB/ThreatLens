@@ -1,0 +1,9 @@
+{% if not reports %}
+<div class="empty-state">
+  No analyses yet.<br>Submit threat text or fetch a feed to get started.
+</div>
+{% else %}
+  {% for report in reports %}
+    {% include "partials/report_card.html" %}
+  {% endfor %}
+{% endif %}

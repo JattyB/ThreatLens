@@ -1,0 +1,171 @@
+INCIDENT REPORT — TLP:AMBER
+Report ID: IR-2024-0118
+Published: 2024-04-02
+Actor: LockBit 3.0 (LockBit Black) Ransomware Group
+Severity: CRITICAL
+Affected Organisation: Manufacturing sector (anonymised)
+Dwell Time: ~11 days before encryption
+
+== EXECUTIVE SUMMARY ==
+
+A manufacturing company suffered a LockBit 3.0 ransomware attack resulting in the encryption
+of 12 TB of operational data and theft of 800 GB of sensitive IP. Initial access was achieved
+via credential stuffing against an internet-exposed RDP endpoint. The threat actor operated
+undetected for 11 days, establishing persistence, disabling defences, and exfiltrating data
+before deploying the ransomware payload. A ransom note demanded 3 million USD in Bitcoin.
+
+== INITIAL ACCESS ==
+
+Attackers performed credential stuffing using a leaked password list against the company's
+RDP endpoint exposed on port 3389. A valid account (domain user "svc_backup") was compromised.
+No MFA was enforced on the RDP gateway. Once inside, the actor used the valid account to
+escalate to administrator.
+
+External RDP endpoint: 203.0.113.87:3389
+
+== PRIVILEGE ESCALATION ==
+
+After gaining initial foothold, the attacker exploited CVE-2023-36874 (Windows Error Reporting
+privilege escalation) to achieve SYSTEM-level access. A kernel exploit delivered via
+C:\Windows\Temp\werfix.exe provided local privilege escalation (lpe).
+
+== PERSISTENCE AND DEFENSE EVASION ==
+
+The attacker established persistence via a malicious Windows service named "WinDefUpd":
+  sc create WinDefUpd binpath= "C:\ProgramData\defender\svchost.exe" start= auto
+
+Disabled Windows Defender and killed EDR agent:
+  Set-MpPreference -DisableRealtimeMonitoring $true (powershell)
+  Disabled antivirus via registry: HKLM\SOFTWARE\Policies\Microsoft\Windows Defender\DisableAntiSpyware
+
+Process injection into svchost.exe for stealth (reflective loading of shellcode).
+
+Obfuscated payload delivered as base64 encoded string, decoded at runtime using certutil -decode.
+
+Files dropped:
+  C:\ProgramData\defender\svchost.exe   (LockBit loader)
+  C:\Windows\Temp\werfix.exe            (privilege escalation exploit)
+  C:\Windows\Temp\exfil.ps1            (data staging script)
+  C:\Users\Public\lb3.exe              (LockBit 3.0 encryptor)
+
+SHA-256 of LockBit encryptor: 8e3f1a2b9c4d7e0f5a8b2c6d1e4f9a0b8e3f1a2b9c4d7e0f5a8b2c6d1e4f9a0b
+SHA-256 of loader:            f1c4e8a2b3d9e7f0c5a1b6d2e8f3a9c4f1c4e8a2b3d9e7f0c5a1b6d2e8f3a9c4
+MD5 of werfix.exe:            9b7e3d1a5c8f2e0d9b7e3d1a5c8f2e0d
+SHA-1 of exfil.ps1:          aabbccdd1122334455667788990011aabbccdd11
+
+== LATERAL MOVEMENT ==
+
+The actor moved laterally across the network using:
+  - RDP (mstsc) to pivot between workstations after stealing domain credentials
+  - PsExec over admin shares (smb lateral) to deploy tools to servers
+  - Credential dump via Mimikatz (sekurlsa::logonpasswords) on workstations
+
+Network discovery performed with a renamed binary (masquerading) running network scanning
+and ping sweep across the 10.0.0.0/8 range (whoami, systeminfo, net user).
+
+== DATA EXFILTRATION ==
+
+Data staged via 7zip archives (password: Sup3rS3cr3t2024):
+  C:\Temp\stage\HR_records.7z
+  C:\Temp\stage\IP_docs.7z
+
+Exfiltrated via Rclone to a MEGA cloud storage account (exfil cloud):
+  rclone.exe copy C:\Temp\stage\ mega:exfil --transfers 8
+
+Rclone configuration found at:
+  C:\Users\svc_backup\AppData\Roaming\rclone\rclone.conf
+
+C2 communication over HTTPS to:
+  - 185.220.101.99
+  - 94.232.45.18
+  - lockbit-support[.]onion (Tor hidden service)
+
+C2 domains:
+  - cdn-metrics[.]net
+  - stat-collector[.]io
+
+== IMPACT: RANSOMWARE DEPLOYMENT ==
+
+LockBit 3.0 deployed across 147 systems using PsExec and SMB lateral movement.
+
+Before encrypting files, LockBit:
+  - Deleted shadow copies: vssadmin delete shadows /all /quiet
+  - Disabled system recovery: bcdedit /set {default} recoveryenabled No
+  - Stopped services: net stop "SQL Server" / net stop "backup"
+  - Forced reboot after encryption: shutdown /r /f /t 0
+
+Ransom note dropped as: C:\Users\Public\LockBit_Readme.txt
+File extension appended to encrypted files: .lockbit3
+
+Registry key for ransom note display:
+  HKCU\Software\Microsoft\Windows\CurrentVersion\Run\LockBit_Note
+
+Encryption algorithm: AES-256 + RSA-4096 hybrid
+
+== INDICATORS OF COMPROMISE ==
+
+File Hashes:
+  8e3f1a2b9c4d7e0f5a8b2c6d1e4f9a0b8e3f1a2b9c4d7e0f5a8b2c6d1e4f9a0b (LockBit encryptor)
+  f1c4e8a2b3d9e7f0c5a1b6d2e8f3a9c4f1c4e8a2b3d9e7f0c5a1b6d2e8f3a9c4 (loader)
+  9b7e3d1a5c8f2e0d9b7e3d1a5c8f2e0d (werfix.exe MD5)
+  aabbccdd1122334455667788990011aabbccdd11 (exfil.ps1 SHA-1)
+
+Network:
+  185.220.101.99
+  94.232.45.18
+  203.0.113.87
+  lockbit-support.onion
+  cdn-metrics.net
+  stat-collector.io
+
+CVEs: CVE-2023-36874
+
+File Paths:
+  C:\ProgramData\defender\svchost.exe
+  C:\Windows\Temp\werfix.exe
+  C:\Windows\Temp\exfil.ps1
+  C:\Users\Public\lb3.exe
+  C:\Users\Public\LockBit_Readme.txt
+
+Registry:
+  HKLM\SOFTWARE\Policies\Microsoft\Windows Defender\DisableAntiSpyware
+  HKCU\Software\Microsoft\Windows\CurrentVersion\Run\LockBit_Note
+
+== MITRE ATT&CK MAPPING ==
+
+T1078     - Valid Accounts (Initial Access)
+T1133     - External Remote Services / RDP (Initial Access)
+T1068     - Exploitation for Privilege Escalation (Privilege Escalation)
+T1543.003 - Windows Service (Persistence)
+T1547.001 - Registry Run Keys (Persistence)
+T1562.001 - Disable Security Tools (Defense Evasion)
+T1027     - Obfuscated Files (Defense Evasion)
+T1055     - Process Injection (Defense Evasion)
+T1140     - Deobfuscate/Decode Files (Defense Evasion)
+T1036     - Masquerading (Defense Evasion)
+T1003.001 - OS Credential Dumping: LSASS (Credential Access)
+T1110     - Brute Force / Credential Stuffing (Credential Access)
+T1087     - Account Discovery (Discovery)
+T1082     - System Information Discovery (Discovery)
+T1018     - Remote System Discovery (Discovery)
+T1021.001 - Remote Services: RDP (Lateral Movement)
+T1021.002 - Remote Services: SMB / PsExec (Lateral Movement)
+T1560     - Archive Collected Data (Collection)
+T1041     - Exfiltration Over C2 (Exfiltration)
+T1567     - Exfiltration Over Web Service (Exfiltration)
+T1486     - Data Encrypted for Impact (Impact)
+T1490     - Inhibit System Recovery (Impact)
+T1489     - Service Stop (Impact)
+T1529     - System Shutdown/Reboot (Impact)
+
+== RECOMMENDATIONS ==
+
+1. Enforce MFA on all remote access (RDP, VPN, Citrix) without exception.
+2. Implement RDP gateway with NLA; do not expose RDP directly to the internet.
+3. Disable or restrict VSS deletion commands; alert on vssadmin and bcdedit usage.
+4. Monitor for Rclone, MEGAcmd, and similar cloud-sync tools on endpoints.
+5. Implement offline, air-gapped backups tested regularly for restoration.
+6. Deploy deception technology (honeypots) on internal network to detect lateral movement.
+7. Segment OT/IT networks; limit SMB access between workstations.
+
+Contact: ir-team@example-org.int | Emergency: +1-555-0199

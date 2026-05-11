@@ -1,0 +1,50 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>{% block title %}ThreatLens{% endblock %}</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link rel="stylesheet" href="/static/style.css">
+  <script src="https://unpkg.com/htmx.org@1.9.10" defer></script>
+  <script src="/static/main.js" defer></script>
+</head>
+<body>
+
+  <header class="site-header">
+    <a href="/" class="logo">THREAT<span style="color:var(--accent-secondary)">LENS</span></a>
+
+    <div class="header-status">
+      <span class="pulse-dot" aria-hidden="true"></span>
+      <span>SYSTEM ONLINE</span>
+      {% if stats is defined %}
+      <span class="header-stat"><strong>{{ stats.total_reports }}</strong> rpts</span>
+      <span class="header-stat"><strong>{{ stats.total_iocs }}</strong> iocs</span>
+      {% endif %}
+    </div>
+
+    <button class="mobile-menu-btn" id="mobile-menu-btn" aria-label="Toggle navigation" aria-expanded="false">
+      <svg viewBox="0 0 24 24"><line x1="3" y1="6" x2="21" y2="6"/><line x1="3" y1="12" x2="21" y2="12"/><line x1="3" y1="18" x2="21" y2="18"/></svg>
+    </button>
+
+    <nav class="site-nav" id="site-nav" role="navigation" aria-label="Main">
+      <a href="/"            class="nav-link {% block nav_dashboard %}{% endblock %}">Dashboard</a>
+      <a href="/history"     class="nav-link {% block nav_history %}{% endblock %}">History</a>
+      <a href="/actors"      class="nav-link {% block nav_actors %}{% endblock %}">Actors</a>
+      <a href="/correlation" class="nav-link {% block nav_corr %}{% endblock %}">Correlation</a>
+      <a href="/search"      class="nav-link {% block nav_search %}{% endblock %}">Search</a>
+    </nav>
+  </header>
+
+  <main class="container">
+    {% block content %}{% endblock %}
+  </main>
+
+  <footer class="site-footer">
+    ThreatLens v2.0.0 &nbsp;|&nbsp; Built by Jatin Bhardwaj &nbsp;|&nbsp;
+    <a href="https://github.com" style="color:var(--text-dim);">GitHub</a>
+  </footer>
+
+</body>
+</html>

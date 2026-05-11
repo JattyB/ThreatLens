@@ -1,0 +1,94 @@
+{% extends "base.html" %}
+{% block title %}Threat Actors — ThreatLens{% endblock %}
+{% block nav_actors %}active{% endblock %}
+
+{% block content %}
+<div class="page-header">
+  <h1 class="page-title">Threat Actors</h1>
+  <p class="page-desc">{{ total }} unique actor{{ 's' if total != 1 else '' }} identified across all reports.</p>
+</div>
+
+{% if message %}
+<div class="empty-state">{{ message }}</div>
+{% else %}
+
+{# Search / filter bar #}
+<div style="margin-bottom:1.25rem;">
+  <input type="text" id="actor-filter" class="search-input" style="max-width:420px;"
+         placeholder="Filter actors by name, country…"
+         oninput="filterActors(this.value)"
+         aria-label="Filter actors">
+</div>
+
+<div class="actors-grid" id="actors-grid">
+{% for actor in actors %}
+<a href="/actors/{{ actor.name_lower | urlencode }}" class="actor-card"
+   data-name="{{ actor.name | lower }}"
+   data-country="{{ actor.country | lower }}"
+   style="color:inherit;">
+  <div class="actor-header">
+    <span class="actor-name">{{ actor.name }}</span>
+    {% if actor.country %}
+    <span class="badge badge-country">{{ actor.country }}</span>
+    {% endif %}
+    <span class="badge badge-count" style="margin-left:auto;">{{ actor.seen_in | length }} rpt{{ 's' if actor.seen_in | length != 1 else '' }}</span>
+  </div>
+
+  {% if actor.aliases %}
+  <p class="actor-aliases">aka: {{ actor.aliases | join(' / ') }}</p>
+  {% endif %}
+
+  {% if actor.motivation %}
+  <p class="actor-motivation">{{ actor.motivation }}</p>
+  {% endif %}
+
+  <div class="actor-reports" style="margin-top:0.5rem;">
+    <span class="meta-label">Recent reports</span>
+    <div style="margin-top:0.35rem; display:flex; flex-wrap:wrap; gap:0.28rem;">
+      {% for ref in actor.seen_in[:4] %}
+      <span class="badge badge-{{ ref.severity }}">{{ ref.severity | upper }}</span>
+      {% endfor %}
+      {% if actor.seen_in | length > 4 %}
+      <span class="badge badge-count">+{{ actor.seen_in | length - 4 }}</span>
+      {% endif %}
+    </div>
+  </div>
+
+  {# Severity distribution mini-bar #}
+  {% set sev_counts = {} %}
+  {% for ref in actor.seen_in %}
+    {% if ref.severity in sev_counts %}
+      {% set _ = sev_counts.update({ref.severity: sev_counts[ref.severity] + 1}) %}
+    {% else %}
+      {% set _ = sev_counts.update({ref.severity: 1}) %}
+    {% endif %}
+  {% endfor %}
+  {% set total_refs = actor.seen_in | length %}
+  {% if total_refs > 0 %}
+  <div class="sev-bar" style="margin-top:0.6rem;" title="Severity distribution">
+    {% for sev in ['critical','high','medium','low','info'] %}
+    {% if sev_counts.get(sev, 0) > 0 %}
+    <div class="sev-bar-{{ sev }}" style="width:{{ ((sev_counts.get(sev,0) / total_refs) * 100)|round|int }}%;"></div>
+    {% endif %}
+    {% endfor %}
+  </div>
+  {% endif %}
+
+</a>
+{% endfor %}
+</div>
+
+<script>
+function filterActors(q) {
+  const term = q.toLowerCase().trim();
+  document.querySelectorAll('#actors-grid .actor-card').forEach(card => {
+    const match = !term ||
+      card.dataset.name.includes(term) ||
+      (card.dataset.country && card.dataset.country.includes(term));
+    card.style.display = match ? '' : 'none';
+  });
+}
+</script>
+
+{% endif %}
+{% endblock %}

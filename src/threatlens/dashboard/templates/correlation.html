@@ -1,0 +1,63 @@
+{% extends "base.html" %}
+{% block title %}Correlation — ThreatLens{% endblock %}
+
+{% block content %}
+<div class="page-header">
+  <h1 class="page-title">◈ Threat Correlation</h1>
+  <p class="page-desc">Shared MITRE ATT&amp;CK techniques across {{ total_reports }} stored report(s).</p>
+</div>
+
+{% if message %}
+<div class="empty-state">{{ message }}</div>
+{% else %}
+
+<div class="two-col">
+
+  <!-- Pairwise report overlap -->
+  <section>
+    <h2 class="panel-title">Report Pairs</h2>
+    {% if not pairs %}
+    <div class="empty-state">No technique overlap found between any report pairs.</div>
+    {% else %}
+    {% for pair in pairs %}
+    <div class="corr-card">
+      <div class="corr-header">
+        <a href="/reports/{{ pair.id_a }}" class="corr-report">{{ pair.label_a }}</a>
+        <span class="corr-arrow">↔</span>
+        <a href="/reports/{{ pair.id_b }}" class="corr-report">{{ pair.label_b }}</a>
+        <span class="badge sev-medium" style="margin-left:auto">{{ pair.count }} shared</span>
+      </div>
+      <div class="technique-preview" style="margin-top:0.5rem">
+        {% for tid in pair.shared_ids %}
+        <span class="tech-chip">{{ tid }}</span>
+        {% endfor %}
+      </div>
+    </div>
+    {% endfor %}
+    {% endif %}
+  </section>
+
+  <!-- Technique frequency across all reports -->
+  <section>
+    <h2 class="panel-title">Techniques in Multiple Reports</h2>
+    {% if not shared_techniques %}
+    <div class="empty-state">No shared techniques yet.</div>
+    {% else %}
+    <table class="ioc-table">
+      <thead><tr><th>Technique</th><th>Reports</th><th>#</th></tr></thead>
+      <tbody>
+      {% for item in shared_techniques %}
+      <tr>
+        <td><code>{{ item.technique }}</code></td>
+        <td class="dim" style="font-size:0.72rem">{{ item.reports | join(', ') }}</td>
+        <td><span class="badge sev-medium">{{ item.count }}</span></td>
+      </tr>
+      {% endfor %}
+      </tbody>
+    </table>
+    {% endif %}
+  </section>
+
+</div>
+{% endif %}
+{% endblock %}

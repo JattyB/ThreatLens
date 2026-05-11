@@ -1,0 +1,267 @@
+{% extends "base.html" %}
+{% block title %}{{ report.title[:60] }} — ThreatLens{% endblock %}
+
+{% block content %}
+<article class="report-detail">
+
+  {# Header #}
+  <header class="detail-header">
+    <a href="/" class="back-link">← Back to Dashboard</a>
+    <h1>{{ report.title }}</h1>
+    <div class="detail-badges">
+      <span class="badge badge-{{ report.severity.value }}">{{ report.severity.value }}</span>
+      <span class="badge badge-cat">{{ report.category.value }}</span>
+      <span class="badge badge-id">#{{ report.id }}</span>
+    </div>
+    <p class="detail-meta">
+      Source: <strong style="color:var(--text-primary)">{{ report.source }}</strong>
+      &nbsp;·&nbsp;
+      <span data-ts="{{ report.timestamp.isoformat() }}">{{ report.timestamp.strftime('%Y-%m-%d %H:%M UTC') }}</span>
+    </p>
+    <div class="detail-actions">
+      <a href="/reports/{{ report.id }}/pdf" class="btn btn-sm" download>
+        <svg viewBox="0 0 24 24"><path d="M7 21h10a2 2 0 002-2V9.414a1 1 0 00-.293-.707l-5.414-5.414A1 1 0 0012.586 3H7a2 2 0 00-2 2v14a2 2 0 002 2z"/></svg>
+        Download PDF
+      </a>
+      <a href="/reports/{{ report.id }}/docx" class="btn btn-sm" download>
+        <svg viewBox="0 0 24 24"><path d="M9 12h6m-6 4h6m2 5H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z"/></svg>
+        Download DOCX
+      </a>
+      <a href="/reports/{{ report.id }}/rules" class="btn btn-sm">
+        <svg viewBox="0 0 24 24"><path d="M10 20l4-16m4 4l4 4-4 4M6 16l-4-4 4-4"/></svg>
+        Detection Rules
+      </a>
+    </div>
+  </header>
+
+  {# Executive Summary #}
+  {% if report.summary %}
+  <details class="collapsible-section" open>
+    <summary>
+      <svg viewBox="0 0 24 24"><path d="M13 16h-1v-4h-1m1-4h.01M21 12a9 9 0 11-18 0 9 9 0 0118 0z"/></svg>
+      Executive Summary
+      <span class="section-arrow">▼</span>
+    </summary>
+    <div class="section-body">
+      <p style="font-size:0.88rem; color:var(--text-secondary); line-height:1.65;">{{ report.summary }}</p>
+
+      {# Key metrics mini-table #}
+      <div style="display:grid; grid-template-columns:repeat(auto-fill,minmax(120px,1fr)); gap:0.65rem; margin-top:1rem;">
+        {% set metrics = [
+          ('IOCs', report.iocs | length),
+          ('Techniques', report.attck_techniques | length),
+          ('CVEs', report.cve_ids | length),
+          ('Actors', report.threat_actors | length),
+        ] %}
+        {% for label, val in metrics %}
+        <div style="background:var(--bg-elevated); border:1px solid var(--border); border-radius:6px; padding:0.65rem; text-align:center;">
+          <div style="font-family:var(--font-display); font-size:1.3rem; font-weight:700; color:var(--accent);">{{ val }}</div>
+          <div style="font-family:var(--font-display); font-size:0.58rem; color:var(--text-dim); text-transform:uppercase; letter-spacing:0.1em; margin-top:0.15rem;">{{ label }}</div>
+        </div>
+        {% endfor %}
+      </div>
+    </div>
+  </details>
+  {% endif %}
+
+  {# Threat Actors #}
+  {% if report.threat_actors %}
+  <details class="collapsible-section" open>
+    <summary>
+      <svg viewBox="0 0 24 24"><path d="M17 20h5v-2a3 3 0 00-5.356-1.857M17 20H7m10 0v-2c0-.656-.126-1.283-.356-1.857M7 20H2v-2a3 3 0 015.356-1.857M7 20v-2c0-.656.126-1.283.356-1.857m0 0a5.002 5.002 0 019.288 0M15 7a3 3 0 11-6 0 3 3 0 016 0z"/></svg>
+      Threat Actors
+      <span class="section-arrow">▼</span>
+    </summary>
+    <div class="section-body">
+      <ul class="actor-list">
+        {% for actor in report.threat_actors %}
+        <li>
+          <div style="display:flex; align-items:center; gap:0.5rem; flex-wrap:wrap;">
+            <a href="/actors/{{ actor.name | lower | urlencode }}"
+               style="font-weight:700; color:var(--accent-secondary); font-size:0.95rem;">{{ actor.name }}</a>
+            {% if actor.country %}<span class="badge badge-country">{{ actor.country }}</span>{% endif %}
+            {% if actor.aliases %}<span style="color:var(--text-dim); font-size:0.72rem;">aka {{ actor.aliases | join(', ') }}</span>{% endif %}
+          </div>
+          {% if actor.motivation %}
+          <div style="margin-top:0.25rem; font-size:0.78rem; color:var(--text-secondary);">Motivation: {{ actor.motivation }}</div>
+          {% endif %}
+        </li>
+        {% endfor %}
+      </ul>
+    </div>
+  </details>
+  {% endif %}
+
+  {# IOC Table #}
+  {% if report.iocs %}
+  <details class="collapsible-section" open>
+    <summary>
+      <svg viewBox="0 0 24 24"><path d="M9 12l2 2 4-4m5.618-4.016A11.955 11.955 0 0112 2.944a11.955 11.955 0 01-8.618 3.04A12.02 12.02 0 003 9c0 5.591 3.824 10.29 9 11.622 5.176-1.332 9-6.03 9-11.622 0-1.042-.133-2.052-.382-3.016z"/></svg>
+      Indicators of Compromise ({{ report.iocs | length }})
+      <span class="section-arrow">▼</span>
+    </summary>
+    <div class="section-body" style="padding:0;">
+      <div style="overflow-x:auto;">
+        <table class="ioc-table">
+          <thead>
+            <tr><th>Type</th><th>Value</th><th>Conf</th><th>Context</th></tr>
+          </thead>
+          <tbody>
+            {% for ioc in report.iocs %}
+            <tr>
+              <td><span class="ioc-type-badge ioc-{{ ioc.ioc_type.value }}">{{ ioc.ioc_type.value }}</span></td>
+              <td class="ioc-value">{{ ioc.value }}</td>
+              <td style="font-family:var(--font-display); font-size:0.68rem; color:var(--accent); white-space:nowrap;">{{ "%.0f"|format(ioc.confidence * 100) }}%</td>
+              <td style="font-size:0.72rem; color:var(--text-dim);">{{ ioc.context[:60] if ioc.context else '—' }}</td>
+            </tr>
+            {% endfor %}
+          </tbody>
+        </table>
+      </div>
+    </div>
+  </details>
+  {% endif %}
+
+  {# MITRE ATT&CK #}
+  {% if report.attck_techniques %}
+  <details class="collapsible-section" open>
+    <summary>
+      <svg viewBox="0 0 24 24"><rect x="3" y="3" width="7" height="7"/><rect x="14" y="3" width="7" height="7"/><rect x="14" y="14" width="7" height="7"/><rect x="3" y="14" width="7" height="7"/></svg>
+      MITRE ATT&amp;CK ({{ report.attck_techniques | length }} techniques)
+      <span class="section-arrow">▼</span>
+    </summary>
+    <div class="section-body">
+      <div style="overflow-x:auto;">
+        <table class="ioc-table">
+          <thead>
+            <tr><th>ID</th><th>Technique</th><th>Tactic</th><th>Relevance</th></tr>
+          </thead>
+          <tbody>
+            {% for t in report.attck_techniques %}
+            <tr>
+              <td>
+                <a href="https://attack.mitre.org/techniques/{{ t.technique_id.replace('.', '/') }}"
+                   target="_blank" rel="noopener"
+                   style="font-family:var(--font-code); font-size:0.72rem; color:var(--accent); white-space:nowrap;">
+                  {{ t.technique_id }}
+                </a>
+              </td>
+              <td style="font-size:0.78rem; color:var(--text-primary);">{{ t.name }}</td>
+              <td style="font-size:0.72rem; color:var(--text-dim);">{{ t.tactic }}</td>
+              <td style="font-size:0.7rem; color:var(--text-secondary);">{{ t.relevance[:60] if t.relevance else '—' }}</td>
+            </tr>
+            {% endfor %}
+          </tbody>
+        </table>
+      </div>
+    </div>
+  </details>
+  {% endif %}
+
+  {# CVEs + Affected Products #}
+  {% if report.cve_ids or report.affected_products %}
+  <details class="collapsible-section" open>
+    <summary>
+      <svg viewBox="0 0 24 24"><path d="M12 9v2m0 4h.01m-6.938 4h13.856c1.54 0 2.502-1.667 1.732-3L13.732 4c-.77-1.333-2.694-1.333-3.464 0L3.34 16c-.77 1.333.192 3 1.732 3z"/></svg>
+      Vulnerabilities &amp; Products
+      <span class="section-arrow">▼</span>
+    </summary>
+    <div class="section-body">
+      {% if report.cve_ids %}
+      <p style="font-family:var(--font-display); font-size:0.62rem; color:var(--text-dim); text-transform:uppercase; letter-spacing:0.08em; margin-bottom:0.5rem;">CVE IDs</p>
+      <div class="cve-list" style="margin-bottom:1rem;">
+        {% for cve in report.cve_ids %}
+        <span class="badge badge-cve">{{ cve }}</span>
+        {% endfor %}
+      </div>
+      {% endif %}
+      {% if report.affected_products %}
+      <p style="font-family:var(--font-display); font-size:0.62rem; color:var(--text-dim); text-transform:uppercase; letter-spacing:0.08em; margin-bottom:0.5rem;">Affected Products</p>
+      <ul style="padding-left:1.1rem;">
+        {% for p in report.affected_products %}
+        <li style="font-size:0.82rem; color:var(--text-secondary); padding:0.2rem 0;">{{ p }}</li>
+        {% endfor %}
+      </ul>
+      {% endif %}
+    </div>
+  </details>
+  {% endif %}
+
+  {# Detection Rules #}
+  {% if report.yara_rule or report.sigma_rules or report.detection_rules %}
+  <details class="collapsible-section" open>
+    <summary>
+      <svg viewBox="0 0 24 24"><path d="M10 20l4-16m4 4l4 4-4 4M6 16l-4-4 4-4"/></svg>
+      Detection Rules
+      <span class="section-arrow">▼</span>
+    </summary>
+    <div class="section-body">
+      {% if report.yara_rule %}
+      <div class="rule-block">
+        <div class="rule-header">
+          <span class="rule-type">YARA</span>
+          <button class="copy-btn" onclick="copyCode(this, 'det-yara-{{ report.id }}')">Copy</button>
+        </div>
+        <pre id="det-yara-{{ report.id }}" style="white-space:pre-wrap; margin:0; font-family:var(--font-code); font-size:0.7rem; color:var(--text-secondary);">{{ report.yara_rule }}</pre>
+      </div>
+      {% endif %}
+
+      {% for rule in report.sigma_rules %}
+      <div class="rule-block">
+        <div class="rule-header">
+          <span class="rule-type">Sigma Rule {{ loop.index }}</span>
+          <button class="copy-btn" onclick="copyCode(this, 'det-sigma-{{ report.id }}-{{ loop.index }}')">Copy</button>
+        </div>
+        <pre id="det-sigma-{{ report.id }}-{{ loop.index }}" style="white-space:pre-wrap; margin:0; font-family:var(--font-code); font-size:0.7rem; color:var(--text-secondary);">{{ rule }}</pre>
+      </div>
+      {% endfor %}
+
+      {% if report.detection_rules %}
+      <ul class="rec-list" style="margin-top:0.5rem;">
+        {% for note in report.detection_rules %}
+        <li>{{ note }}</li>
+        {% endfor %}
+      </ul>
+      {% endif %}
+    </div>
+  </details>
+  {% endif %}
+
+  {# Recommendations #}
+  {% if report.recommendations %}
+  <details class="collapsible-section" open>
+    <summary>
+      <svg viewBox="0 0 24 24"><path d="M9 5H7a2 2 0 00-2 2v12a2 2 0 002 2h10a2 2 0 002-2V7a2 2 0 00-2-2h-2M9 5a2 2 0 002 2h2a2 2 0 002-2M9 5a2 2 0 012-2h2a2 2 0 012 2m-6 9l2 2 4-4"/></svg>
+      Recommendations
+      <span class="section-arrow">▼</span>
+    </summary>
+    <div class="section-body">
+      <ol class="rec-list">
+        {% for rec in report.recommendations %}
+        <li>{{ rec }}</li>
+        {% endfor %}
+      </ol>
+    </div>
+  </details>
+  {% endif %}
+
+  {# Raw Markdown export #}
+  <details class="collapsible-section">
+    <summary>
+      <svg viewBox="0 0 24 24"><path d="M4 6h16M4 12h16M4 18h7"/></svg>
+      Raw Markdown
+      <span class="section-arrow">▼</span>
+    </summary>
+    <div class="section-body" style="padding:0;">
+      <div class="rule-block" style="margin-bottom:0; border:none; border-radius:0;">
+        <div class="rule-header">
+          <span class="rule-type">Markdown</span>
+          <button class="copy-btn" onclick="copyCode(this, 'raw-md-{{ report.id }}')">Copy</button>
+        </div>
+        <pre id="raw-md-{{ report.id }}" class="markdown-pre" style="max-height:500px;">{{ markdown }}</pre>
+      </div>
+    </div>
+  </details>
+
+</article>
+{% endblock %}

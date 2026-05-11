@@ -1,0 +1,89 @@
+{% extends "base.html" %}
+{% block title %}Detection Rules — {{ report.id }} — ThreatLens{% endblock %}
+
+{% block content %}
+<div class="page-header">
+  <a href="/reports/{{ report.id }}" class="back-link">← Back to Report</a>
+  <h1 class="page-title">◈ Detection Rules</h1>
+  <p class="page-desc">
+    Auto-generated YARA &amp; Sigma rules for report
+    <strong>#{{ report.id }}</strong> &mdash; {{ report.title }}
+  </p>
+</div>
+
+<div style="display:flex; gap:0.75rem; margin-bottom:1.5rem; flex-wrap:wrap;">
+  <a href="/reports/{{ report.id }}/rules/yara"
+     class="btn btn-primary" download="threatlens_{{ report.id }}.yar">
+    ↓ Download YARA (.yar)
+  </a>
+  <a href="/reports/{{ report.id }}/rules/sigma"
+     class="btn btn-primary" download="threatlens_{{ report.id }}_sigma.yaml">
+    ↓ Download Sigma (.yaml)
+  </a>
+  <a href="/reports/{{ report.id }}/pdf" class="btn btn-sm" download>↓ PDF</a>
+  <a href="/reports/{{ report.id }}/docx" class="btn btn-sm" download>↓ DOCX</a>
+</div>
+
+<!-- Stats bar -->
+<div class="stats-bar" style="margin-bottom:1.5rem;">
+  <div class="stat-item">
+    <span class="stat-value">{{ yara_rules }}</span>
+    <span class="stat-label">YARA Rules</span>
+  </div>
+  <div class="stat-item">
+    <span class="stat-value">{{ sigma_rules }}</span>
+    <span class="stat-label">Sigma Rules</span>
+  </div>
+  <div class="stat-item">
+    <span class="stat-value">{{ report.iocs | length }}</span>
+    <span class="stat-label">IOCs</span>
+  </div>
+  <div class="stat-item">
+    <span class="stat-value">{{ report.attck_techniques | length }}</span>
+    <span class="stat-label">Techniques</span>
+  </div>
+</div>
+
+<!-- YARA tab -->
+<div class="rules-section">
+  <div class="section-header" style="display:flex; justify-content:space-between; align-items:center;">
+    <div>
+      <h2 class="section-title">YARA Rules</h2>
+      <span class="dim" style="font-size:0.78rem;">
+        Generated from IOC hashes, file paths, registry keys, and network indicators
+      </span>
+    </div>
+    <button class="btn btn-sm" onclick="copyToClipboard('yara-block', this)">Copy YARA</button>
+  </div>
+  <pre class="rule-block" id="yara-block">{{ yara_content }}</pre>
+</div>
+
+<!-- Sigma tab -->
+<div class="rules-section" style="margin-top:2rem;">
+  <div class="section-header" style="display:flex; justify-content:space-between; align-items:center;">
+    <div>
+      <h2 class="section-title">Sigma Rules</h2>
+      <span class="dim" style="font-size:0.78rem;">
+        Generated from MITRE ATT&amp;CK technique mappings
+      </span>
+    </div>
+    <button class="btn btn-sm" onclick="copyToClipboard('sigma-block', this)">Copy Sigma</button>
+  </div>
+  <pre class="rule-block" id="sigma-block">{{ sigma_content }}</pre>
+</div>
+
+<script>
+function copyToClipboard(elementId, btn) {
+  var text = document.getElementById(elementId).innerText;
+  navigator.clipboard.writeText(text).then(function() {
+    var orig = btn.textContent;
+    btn.textContent = 'Copied!';
+    setTimeout(function() { btn.textContent = orig; }, 1500);
+  }).catch(function() {
+    btn.textContent = 'Failed';
+    setTimeout(function() { btn.textContent = orig; }, 1500);
+  });
+}
+</script>
+
+{% endblock %}

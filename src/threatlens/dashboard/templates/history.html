@@ -1,0 +1,66 @@
+{% extends "base.html" %}
+{% block title %}Report History — ThreatLens{% endblock %}
+{% block nav_history %}active{% endblock %}
+
+{% block content %}
+<div class="page-header">
+  <h1 class="page-title">Report History</h1>
+  <p class="page-desc">All {{ reports | length }} stored analyses, newest first.</p>
+</div>
+
+{# Severity filter buttons #}
+<div style="display:flex; gap:0.4rem; flex-wrap:wrap; margin-bottom:1.25rem;" role="group" aria-label="Filter by severity">
+  <a href="/history" class="btn btn-sm {% if not severity_filter %}active{% endif %}"
+     style="{% if not severity_filter %}border-color:var(--accent); color:var(--accent);{% endif %}">All</a>
+  {% for sev in ['critical', 'high', 'medium', 'low', 'info'] %}
+  <a href="/history?severity={{ sev }}" class="btn btn-sm"
+     style="{% if severity_filter == sev %}border-color:var(--sev-{{ sev }}); color:var(--sev-{{ sev }});{% endif %}">
+    {{ sev | capitalize }}
+  </a>
+  {% endfor %}
+</div>
+
+{% if not reports %}
+<div class="empty-state">No reports found{% if severity_filter %} for severity <strong>{{ severity_filter }}</strong>{% endif %}.</div>
+{% else %}
+
+<div style="overflow-x:auto;">
+  <table class="ioc-table" style="min-width:700px;">
+    <thead>
+      <tr>
+        <th>Severity</th>
+        <th>Date</th>
+        <th>Title</th>
+        <th>Category</th>
+        <th style="text-align:right">IOCs</th>
+        <th style="text-align:right">TTPs</th>
+        <th>Actions</th>
+      </tr>
+    </thead>
+    <tbody>
+      {% for report in reports %}
+      <tr>
+        <td><span class="badge badge-{{ report.severity.value }}">{{ report.severity.value }}</span></td>
+        <td style="font-family:var(--font-display); font-size:0.65rem; color:var(--text-dim); white-space:nowrap;">
+          <span data-ts="{{ report.timestamp.isoformat() }}">{{ report.timestamp.strftime('%Y-%m-%d') }}</span>
+        </td>
+        <td style="max-width:340px; overflow:hidden; text-overflow:ellipsis; white-space:nowrap;">
+          <a href="/reports/{{ report.id }}" style="color:var(--text-primary); font-size:0.82rem;">{{ report.title }}</a>
+        </td>
+        <td><span class="badge badge-cat" style="font-size:0.55rem;">{{ report.category.value }}</span></td>
+        <td style="text-align:right; font-family:var(--font-display); font-size:0.68rem; color:var(--accent);">{{ report.iocs | length }}</td>
+        <td style="text-align:right; font-family:var(--font-display); font-size:0.68rem; color:var(--success);">{{ report.attck_techniques | length }}</td>
+        <td>
+          <div style="display:flex; gap:0.3rem;">
+            <a href="/reports/{{ report.id }}" class="btn btn-sm">View</a>
+            <a href="/reports/{{ report.id }}/pdf" class="btn btn-sm" download>PDF</a>
+          </div>
+        </td>
+      </tr>
+      {% endfor %}
+    </tbody>
+  </table>
+</div>
+
+{% endif %}
+{% endblock %}

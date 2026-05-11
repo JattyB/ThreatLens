@@ -1,0 +1,151 @@
+THREAT ADVISORY — TLP:WHITE
+Advisory ID: TA-2024-0042
+Published: 2024-03-15
+Actor: APT29 (Cozy Bear / Midnight Blizzard / NOBELIUM)
+Severity: CRITICAL
+Target Sectors: Government, Finance, Energy, Defence
+
+== EXECUTIVE SUMMARY ==
+
+APT29, a Russian state-sponsored threat actor affiliated with the SVR (Foreign Intelligence
+Service), has been observed conducting a sustained spearphishing campaign against NATO member
+governments and European financial institutions since late January 2024. The campaign exploits
+CVE-2024-21412 (Windows SmartScreen bypass) and CVE-2024-21351 (Mark-of-the-Web bypass) to
+deliver a custom backdoor family named SNOWGLOBE alongside the well-known SUNBURST-derived
+implant.
+
+== INITIAL ACCESS ==
+
+Attackers sent highly targeted spearphishing emails from compromised legitimate domains
+including finance-update[.]eu and regulatory-portal[.]org. The emails contained
+weaponized ISO files hosting a macro-enabled Word document (lure document).
+
+SHA-256 of ISO dropper: a3f7b2c1d4e8f92a0b6c3e5d7f910234a3f7b2c1d4e8f92a0b6c3e5d7f910234
+SHA-256 of Word document: 1e4f9a2b7c8d3e0f6a1b4c9d2e7f0a3b1e4f9a2b7c8d3e0f6a1b4c9d2e7f0a3b
+MD5 of SNOWGLOBE implant: 4d2e8f1a9b3c7e0d4d2e8f1a9b3c7e0d
+
+Phishing email sender: noreply@finance-update.eu
+Alternate sender: updates@regulatory-portal.org
+
+== COMMAND AND CONTROL ==
+
+SNOWGLOBE uses encrypted HTTPS beaconing over port 443 to the following C2 infrastructure:
+
+C2 IP addresses:
+  - 91.219.236.14
+  - 185.220.101.47
+  - 45.142.212.100
+  - 198.51.100.23
+
+C2 domains:
+  - telemetry-cdn[.]net
+  - update-services[.]org
+  - cdn-assets[.]io
+
+The implant uses a custom TLS certificate with CN=*.windows-update.com and communicates
+every 300 seconds using a modified Cobalt Strike beacon profile.
+
+== EXECUTION AND PERSISTENCE ==
+
+After initial compromise, APT29 executes PowerShell via an encoded command to disable
+Windows Defender and establish persistence:
+
+  powershell.exe -EncodedCommand JABzAD0ATgBlAHcALQBPAGIAagBlAGMAdA...
+  (bypass executionpolicy -scope currentuser)
+
+Registry run key for persistence:
+  HKCU\Software\Microsoft\Windows\CurrentVersion\Run\WindowsTelemetry
+
+Scheduled task creation via schtasks to maintain access across reboots.
+
+Dropped files:
+  C:\Windows\Temp\svchost32.exe
+  C:\ProgramData\Microsoft\svchost.dll
+
+== CREDENTIAL ACCESS ==
+
+APT29 deploys Mimikatz in memory to dump LSASS credentials:
+  sekurlsa::logonpasswords
+  sekurlsa::wdigest
+
+NTDS.dit extraction observed on one domain controller via dcsync technique.
+
+== LATERAL MOVEMENT ==
+
+After gaining domain credentials, operators move laterally using:
+  - PsExec over SMB (admin shares)
+  - WinRM (evil-winrm) for remote command execution
+  - RDP tunnelled through compromised workstations (mstsc)
+
+== EXFILTRATION ==
+
+Data is staged using 7zip with password encryption, then exfiltrated via DNS tunnel
+to ns1.telemetry-cdn.net using a custom tool named DNSEXFIL.
+
+Observed exfiltration of:
+  - Active Directory database (ntds.dit)
+  - VPN configuration files
+  - Email archives via OWA access (email collection)
+
+== AFFECTED PRODUCTS ==
+
+Microsoft Windows 10/11, Windows Server 2019/2022
+Microsoft Office (macro execution)
+Microsoft Exchange Server (OWA)
+
+== INDICATORS OF COMPROMISE ==
+
+File Hashes:
+  a3f7b2c1d4e8f92a0b6c3e5d7f910234a3f7b2c1d4e8f92a0b6c3e5d7f910234 (ISO dropper)
+  1e4f9a2b7c8d3e0f6a1b4c9d2e7f0a3b1e4f9a2b7c8d3e0f6a1b4c9d2e7f0a3b (Word doc)
+  4d2e8f1a9b3c7e0d4d2e8f1a9b3c7e0d (SNOWGLOBE MD5)
+
+Network:
+  91.219.236.14:443
+  185.220.101.47:443
+  45.142.212.100:80
+  telemetry-cdn.net
+  update-services.org
+  cdn-assets.io
+  finance-update.eu
+  regulatory-portal.org
+
+CVEs: CVE-2024-21412, CVE-2024-21351
+
+Registry:
+  HKCU\Software\Microsoft\Windows\CurrentVersion\Run\WindowsTelemetry
+
+File Paths:
+  C:\Windows\Temp\svchost32.exe
+  C:\ProgramData\Microsoft\svchost.dll
+
+== MITRE ATT&CK MAPPING ==
+
+T1566.001 - Phishing: Spearphishing Attachment (Initial Access)
+T1204     - User Execution (Execution)
+T1059.001 - PowerShell (Execution)
+T1053     - Scheduled Task/Job (Persistence)
+T1547.001 - Registry Run Keys (Persistence)
+T1562.001 - Disable Security Tools (Defense Evasion)
+T1027     - Obfuscated Files (Defense Evasion)
+T1003.001 - OS Credential Dumping: LSASS (Credential Access)
+T1003.003 - OS Credential Dumping: NTDS (Credential Access)
+T1021.002 - Remote Services: SMB (Lateral Movement)
+T1021.006 - Remote Services: WinRM (Lateral Movement)
+T1560     - Archive Collected Data (Collection)
+T1114     - Email Collection (Collection)
+T1071.001 - Application Layer Protocol: Web (C2)
+T1572     - Protocol Tunneling (C2)
+T1048     - Exfiltration Over Alternative Protocol (Exfiltration)
+
+== RECOMMENDATIONS ==
+
+1. Block listed IOCs at perimeter firewall and DNS sinkholes immediately.
+2. Enable PowerShell Script Block Logging and Constrained Language Mode.
+3. Restrict macro execution to digitally signed macros only.
+4. Deploy EDR capable of detecting Mimikatz and LSASS access.
+5. Audit scheduled tasks and registry Run keys for unauthorized entries.
+6. Monitor DNS queries for tunnelling patterns (high-entropy subdomains, large TXT records).
+7. Implement network segmentation to limit lateral movement potential.
+
+For questions, contact: cert@example-org.int

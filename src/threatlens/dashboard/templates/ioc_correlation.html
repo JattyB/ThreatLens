@@ -1,0 +1,57 @@
+{% extends "base.html" %}
+{% block title %}IOC Overlap — ThreatLens{% endblock %}
+
+{% block content %}
+<div class="page-header">
+  <h1 class="page-title">◈ IOC Cross-Report Overlap</h1>
+  <p class="page-desc">
+    Indicators of Compromise seen in more than one report &mdash;
+    {{ total_reports }} report(s) in database.
+  </p>
+</div>
+
+{% if message %}
+<div class="empty-state">{{ message }}</div>
+{% elif not overlaps %}
+<div class="empty-state">No IOCs appear in more than one report yet.</div>
+{% else %}
+
+<p class="search-count">
+  Found <strong>{{ overlaps | length }}</strong> overlapping IOC(s) across {{ total_reports }} report(s).
+</p>
+
+<table class="ioc-table" style="width:100%">
+  <thead>
+    <tr>
+      <th>IOC Value</th>
+      <th>Type</th>
+      <th style="text-align:center">Reports</th>
+      <th>Seen In</th>
+    </tr>
+  </thead>
+  <tbody>
+    {% for item in overlaps %}
+    <tr>
+      <td class="ioc-value" style="font-family:monospace; font-size:0.8rem; max-width:280px; overflow:hidden; text-overflow:ellipsis;">
+        {{ item.value }}
+      </td>
+      <td>
+        <span class="ioc-type-badge ioc-{{ item.ioc_type }}">{{ item.ioc_type }}</span>
+      </td>
+      <td style="text-align:center">
+        <strong style="color:var(--cyan)">{{ item.count }}</strong>
+      </td>
+      <td>
+        <div style="display:flex; flex-wrap:wrap; gap:0.3rem;">
+          {% for rid in item.report_ids %}
+          <a href="/reports/{{ rid }}" class="badge badge-id" style="text-decoration:none">#{{ rid }}</a>
+          {% endfor %}
+        </div>
+      </td>
+    </tr>
+    {% endfor %}
+  </tbody>
+</table>
+
+{% endif %}
+{% endblock %}

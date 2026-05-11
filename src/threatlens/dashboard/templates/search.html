@@ -1,0 +1,81 @@
+{% extends "base.html" %}
+{% block title %}Search — ThreatLens{% endblock %}
+{% block nav_search %}active{% endblock %}
+
+{% block content %}
+<div class="page-header">
+  <h1 class="page-title">IOC &amp; Technique Search</h1>
+  <p class="page-desc">Search across all stored reports by IP, domain, hash, CVE, technique ID, or tactic name.</p>
+</div>
+
+<form method="get" action="/search" class="search-form">
+  <div class="search-row">
+    <input type="text" name="q" value="{{ q }}"
+           placeholder="198.51.100.23 · CVE-2024-1234 · T1059 · powershell"
+           class="search-input"
+           autofocus
+           aria-label="Search query">
+    <button type="button" class="search-clear" aria-label="Clear search" style="{% if not q %}display:none{% endif %}">✕</button>
+    <button type="submit" class="btn btn-primary">Search</button>
+  </div>
+</form>
+
+{% if message %}
+<div class="empty-state">{{ message }}</div>
+
+{% elif results %}
+<p class="search-count">Found matches in <strong>{{ results | length }}</strong> report{{ 's' if results | length != 1 else '' }}.</p>
+
+{% for hit in results %}
+<div class="report-card sev-border-{{ hit.report.severity.value }}" style="margin-bottom:0.85rem;">
+  <div class="report-card-header">
+    <div class="report-header-left">
+      <p class="report-title">{{ hit.report.title }}</p>
+      <div class="report-meta">
+        <a href="/reports/{{ hit.report.id }}" class="report-id">#{{ hit.report.id }}</a>
+        <span class="report-source">{{ hit.report.source }}</span>
+        <span data-ts="{{ hit.report.timestamp.isoformat() }}">{{ hit.report.timestamp.strftime('%Y-%m-%d') }}</span>
+      </div>
+    </div>
+    <div class="report-badges">
+      <span class="badge badge-{{ hit.report.severity.value }}">{{ hit.report.severity.value }}</span>
+      <span class="badge badge-cat">{{ hit.report.category.value }}</span>
+    </div>
+  </div>
+
+  {% if hit.matched_iocs %}
+  <div style="margin:0.55rem 0 0.3rem;">
+    <span class="meta-label">Matching IOCs ({{ hit.matched_iocs | length }})</span>
+    <div class="ioc-preview" style="margin-top:0.3rem;">
+      {% for ioc in hit.matched_iocs %}
+      <span class="ioc-chip ioc-{{ ioc.ioc_type.value }}" title="{{ ioc.value }}">
+        <span class="ioc-type-label">{{ ioc.ioc_type.value }}</span>
+        {{ ioc.value[:45] }}{% if ioc.value | length > 45 %}…{% endif %}
+      </span>
+      {% endfor %}
+    </div>
+  </div>
+  {% endif %}
+
+  {% if hit.matched_techs %}
+  <div style="margin:0.55rem 0 0.3rem;">
+    <span class="meta-label">Matching Techniques ({{ hit.matched_techs | length }})</span>
+    <div class="technique-preview" style="margin-top:0.3rem;">
+      {% for t in hit.matched_techs %}
+      <a href="https://attack.mitre.org/techniques/{{ t.technique_id.replace('.', '/') }}"
+         target="_blank" rel="noopener"
+         class="tech-chip" title="{{ t.name }} · {{ t.tactic }}" style="text-decoration:none;">{{ t.technique_id }}</a>
+      {% endfor %}
+    </div>
+  </div>
+  {% endif %}
+
+  <div class="report-card-footer">
+    <a href="/reports/{{ hit.report.id }}" class="btn btn-sm">Full Report</a>
+    <a href="/reports/{{ hit.report.id }}/pdf" class="btn btn-sm" download>PDF</a>
+  </div>
+</div>
+{% endfor %}
+
+{% endif %}
+{% endblock %}

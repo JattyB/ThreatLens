@@ -1,0 +1,207 @@
+{% extends "base.html" %}
+{% block title %}ThreatLens — SOC Dashboard{% endblock %}
+{% block nav_dashboard %}active{% endblock %}
+
+{% block content %}
+
+{# ── API Key Warning Banner ──────────────────────────────────── #}
+{% if not api_key_set %}
+<div class="api-warning-banner" id="api-warning-banner">
+  <svg viewBox="0 0 24 24"><path d="M12 9v2m0 4h.01m-6.938 4h13.856c1.54 0 2.502-1.667 1.732-3L13.732 4c-.77-1.333-2.694-1.333-3.464 0L3.34 16c-.77 1.333.192 3 1.732 3z"/></svg>
+  <span>
+    <strong>AI analysis disabled.</strong>
+    Set the <code>ANTHROPIC_API_KEY</code> environment variable to enable Claude-powered analysis.
+    IOC extraction and ATT&amp;CK mapping still work without it.
+  </span>
+  <button class="api-warning-close" onclick="this.parentElement.remove()" aria-label="Dismiss">✕</button>
+</div>
+{% endif %}
+
+{# ── Hero Stats — auto-refreshes via HX-Trigger refreshStats ── #}
+<section class="stats-grid"
+         aria-label="Key metrics"
+         id="stats-grid"
+         hx-get="/api/stats-html"
+         hx-trigger="refreshStats from:body"
+         hx-swap="innerHTML">
+  {% include "partials/stats_cards.html" %}
+</section>
+
+{# ── Two-column layout ──────────────────────────────────────── #}
+<div class="two-col">
+
+  {# Left: Actions #}
+  <aside class="left-panel" aria-label="Analysis controls">
+
+    {# Analysis form #}
+    <section class="panel">
+      <h2 class="panel-title">Threat Analysis</h2>
+      <form id="analyze-form"
+            hx-post="/analyze"
+            hx-target="#results"
+            hx-swap="afterbegin"
+            hx-indicator="#analyze-indicator"
+            hx-disabled-elt="#analyze-btn, .btn-feed">
+        <div class="field">
+          <label for="text">Intelligence Text or Query</label>
+          <textarea id="text" name="text" rows="8"
+            placeholder="Paste a threat advisory or ask a question...
+
+Examples:
+  • Paste a full threat advisory for IOC extraction
+  • 'What ransomware groups target healthcare?'
+  • 'Recent attacks on telecom infrastructure'
+  • 'LockBit ransomware campaign tactics and IOCs'
+  • 'Show me threats related to Apache Log4j'"></textarea>
+        </div>
+        <div class="field">
+          <label for="source">Source Label</label>
+          <input id="source" name="source" type="text" value="dashboard"
+                 placeholder="e.g. advisory, cisa, manual">
+        </div>
+        <div class="toggle-wrapper">
+          <label class="toggle-label" for="use_llm_chk">
+            <input type="checkbox" id="use_llm_chk" name="use_llm" value="on" checked>
+            <span class="toggle-track"><span class="toggle-thumb"></span></span>
+            <span class="toggle-text">AI Analysis</span>
+          </label>
+          <button id="analyze-btn" type="submit" class="btn btn-primary" aria-label="Start analysis">
+            Analyze
+          </button>
+        </div>
+
+        {# Prominent loading indicator #}
+        <div id="analyze-indicator" class="htmx-indicator loading-indicator" aria-label="Analyzing…" aria-live="polite">
+          <div class="progress-bar"></div>
+          <div class="loading-status" id="loading-status">Extracting IOCs…</div>
+        </div>
+      </form>
+    </section>
+
+    {# Live Feeds — grouped by category #}
+    <section class="panel">
+      <h2 class="panel-title">Live Feeds</h2>
+      <p class="panel-desc">Fetch &amp; analyze real-time threat intelligence. Click any feed to run analysis.</p>
+
+      {# Vulnerability feeds #}
+      <div class="feed-group">
+        <span class="feed-group-label">Vulnerability</span>
+        <div class="feed-buttons">
+          {% for name in ["nvd", "cisa_kev", "github_advisory"] if name in feeds %}
+          <button class="btn btn-feed"
+                  hx-post="/feed/{{ name }}"
+                  hx-target="#results"
+                  hx-swap="afterbegin"
+                  hx-indicator="#analyze-indicator"
+                  hx-disabled-elt="#analyze-btn, .btn-feed"
+                  aria-label="Fetch {{ name }} feed">
+            {{ name | replace('_', ' ') }}
+          </button>
+          {% endfor %}
+        </div>
+      </div>
+
+      {# News feeds #}
+      <div class="feed-group">
+        <span class="feed-group-label">News</span>
+        <div class="feed-buttons">
+          {% for name in ["hackernews", "bleepingcomputer"] if name in feeds %}
+          <button class="btn btn-feed"
+                  hx-post="/feed/{{ name }}"
+                  hx-target="#results"
+                  hx-swap="afterbegin"
+                  hx-indicator="#analyze-indicator"
+                  hx-disabled-elt="#analyze-btn, .btn-feed"
+                  aria-label="Fetch {{ name }} feed">
+            {{ name | replace('_', ' ') }}
+          </button>
+          {% endfor %}
+        </div>
+      </div>
+
+      {# Threat Intel feeds #}
+      <div class="feed-group">
+        <span class="feed-group-label">Threat Intel</span>
+        <div class="feed-buttons">
+          {% for name in ["otx", "pulsedive"] if name in feeds %}
+          <button class="btn btn-feed"
+                  hx-post="/feed/{{ name }}"
+                  hx-target="#results"
+                  hx-swap="afterbegin"
+                  hx-indicator="#analyze-indicator"
+                  hx-disabled-elt="#analyze-btn, .btn-feed"
+                  aria-label="Fetch {{ name }} feed">
+            {{ name | replace('_', ' ') }}
+          </button>
+          {% endfor %}
+        </div>
+      </div>
+    </section>
+
+    {# Top ATT&CK Techniques #}
+    {% if stats.top_techniques %}
+    <section class="panel">
+      <h2 class="panel-title">Top ATT&amp;CK Techniques</h2>
+      {% set max_count = stats.top_techniques[0].count if stats.top_techniques else 1 %}
+      <div>
+        {% for tech in stats.top_techniques %}
+        <div class="tech-bar-row">
+          <span class="tech-bar-label" title="{{ tech.name }}">{{ tech.name }}</span>
+          <div class="tech-bar-track">
+            <div class="tech-bar-fill" data-width="{{ ((tech.count / max_count) * 100) | round | int }}"></div>
+          </div>
+          <span class="tech-bar-count">{{ tech.count }}</span>
+        </div>
+        {% endfor %}
+      </div>
+    </section>
+    {% endif %}
+
+    {# Top Threat Actors #}
+    {% if top_actors %}
+    <section class="panel">
+      <h2 class="panel-title">Top Threat Actors</h2>
+      <ul class="technique-list">
+        {% for actor in top_actors %}
+        <li>
+          <span class="tech-name">
+            <a href="/actors/{{ actor.name_lower | urlencode }}"
+               style="color:var(--accent-secondary); font-weight:600; text-decoration:none;">
+              {{ actor.name }}
+            </a>
+            {% if actor.country %}
+            <span style="margin-left:0.4rem; font-size:0.62rem; color:var(--text-dim);">{{ actor.country }}</span>
+            {% endif %}
+          </span>
+          <span class="tech-count">{{ actor.report_count }}x</span>
+        </li>
+        {% endfor %}
+      </ul>
+      <a href="/actors" style="font-family:var(--font-display); font-size:0.62rem; color:var(--text-dim); display:block; margin-top:0.6rem; text-transform:uppercase; letter-spacing:0.08em;">
+        View all actors →
+      </a>
+    </section>
+    {% endif %}
+
+  </aside>
+
+  {# Right: Recent Analyses #}
+  <section class="right-panel" aria-label="Recent analyses">
+    <div class="panel-title" style="margin-bottom:1rem;">Recent Analyses</div>
+    <div id="recent-analyses-list"
+         hx-get="/api/history-html"
+         hx-trigger="refreshStats from:body"
+         hx-swap="innerHTML">
+      {% include "partials/recent_analyses.html" %}
+    </div>
+  </section>
+
+</div>
+
+{# ── Full-width Results (HTMX target) ──────────────────────── #}
+<section class="results-section" aria-live="polite" aria-label="Analysis results">
+  <div class="results-title">Analysis Results</div>
+  <div id="results"></div>
+</section>
+
+{% endblock %}
